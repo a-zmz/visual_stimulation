@@ -1,4 +1,7 @@
+from __future__ import annotations
+
 from pathlib import Path
+from shutil import copyfile, copytree
 
 import pandas as pd
 import numpy as np
@@ -14,17 +17,19 @@ class Session(BaseMeta):
     Represents a single session, mainly its behavioural data.
     """
 
-    def __init__(self, date=None, data_dir=None, meta_path=None, cache_dir=None):
+    def __init__(self, date=None, data_dir=None, meta_path=None, cache_dir=None,
+                 backup=None):
         self.mouse_id = meta_path.name.split("_")[-2]
         self.name = f"{date}_az_{self.mouse_id}"
         super().__init__(meta_path, name=self.name)
         self.cache_dir = cache_dir
+        self.backup = backup
         self.data_dir = data_dir
         self.meta_path = meta_path
 
 
     @classmethod
-    def get_session(cls, mouse_dir=None, date=None, cache_dir=None):
+    def get_session(cls, mouse_dir=None, date=None, cache_dir=None, backup=None):
         """
         Initialise a Session object from behavioural data file.
 
@@ -61,6 +66,7 @@ class Session(BaseMeta):
             data_dir=ses_dir,
             meta_path=matches[0],
             cache_dir=cache_dir,
+            backup=backup,
         )
 
 
