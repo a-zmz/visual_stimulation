@@ -60,25 +60,25 @@ class Mouse:
         return len(self.data)
 
 
-    def _get_mouse_dir(raw, interim, backup, mouse_id):
+    def _get_mouse_dir(raw, interim, raw_backup, mouse_id):
         """
         Copy behaviour data of mouse from raw to backup and interim, and get
         mouse_dir.
         """
         raw = file_utils.make_path(raw)
         interim = file_utils.make_path(interim + "behaviour/visual_stim_data")
-        backup = file_utils.make_path(backup + "visual_stim_data")
+        raw_backup = file_utils.make_path(raw_backup + "visual_stim_data")
 
         # mouse folders
-        backup_mouse = backup / f"{mouse_id}"
+        backup_mouse = raw_backup / f"{mouse_id}"
         interim_mouse = interim / f"{mouse_id}"
 
         # check if mouse folder exists in backup
         try:
             assert backup_mouse.exists() and backup_mouse.is_dir()
         except:
-            os.mkdir(backup / f"{mouse_id}")
-            logging.info(f"\n> Created {mouse_id} folder in backup.")
+            os.mkdir(raw_backup / f"{mouse_id}")
+            logging.info(f"\n> Created {mouse_id} folder in raw_backup.")
 
         # check if mouse folder exists in interim
         try:
@@ -92,7 +92,7 @@ class Mouse:
             lambda x: x.stem, raw.glob(f"*{mouse_id}")))
         )
 
-        # copy to backup & local interim only if files do not exist
+        # copy raw to backup & local interim only if files do not exist
         for name in session_names:
             date = name.split("_")[0]
             data_dir = f"{name}/behaviour/{date}"
@@ -130,8 +130,8 @@ class Mouse:
 
     @classmethod
     def get_mouse_sessions(
-        cls, raw, interim, backup, mouse_id, of_date=None, include_stage=None,
-        no_dates=None,
+        cls, raw, interim, raw_backup, cache_backup, mouse_id, of_date=None,
+        include_stage=None, no_dates=None,
     ):
         """
         Initialise Mouse object from training data files.
@@ -144,7 +144,7 @@ class Mouse:
 
         interim: str, directory of interim behavioural training data.
 
-        backup: str, directory of backup behavioural training data.
+        raw_backup: str, directory of raw_backup behavioural training data.
 
         mouse_id: str, mouse id to pass to Mouse instance.
 
@@ -157,7 +157,10 @@ class Mouse:
         no_dates: list, list of dates to exclude.
         """
         # cache dir
-        cache_dir = interim + "behaviour/cache/visual_stim/"
+        cache_dir = file_utils.make_path(
+            interim + "behaviour/cache/visual_stim/"
+        )
+        cache_backup = file_utils.make_path(cache_backup)
 
         from visual_stim.base import Stage
         if include_stage is not None:
@@ -168,7 +171,7 @@ class Mouse:
         stage_names = [stage.name.lower() for stage in stages]
 
         # copy all data from raw to backup and interim, and get mouse_dir
-        mouse_dir = cls._get_mouse_dir(raw, interim, backup, mouse_id)
+        mouse_dir = cls._get_mouse_dir(raw, interim, raw_backup, mouse_id)
 
         # map out sessions and use Session obj to get data
         session_dates = sorted(set(
@@ -202,6 +205,7 @@ class Mouse:
                     mouse_dir=mouse_dir,
                     date=date,
                     cache_dir=cache_dir,
+                    backup=cache_backup,
                 )
 
                 if no_dates:
