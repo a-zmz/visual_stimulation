@@ -69,6 +69,68 @@ class Session(BaseMeta):
             backup=backup,
         )
 
+    
+    def find_file(self, name: str, copy: bool=True) -> Optional[Path]:
+        """
+        Finds the specified file, looking for it in the processed folder, interim
+        folder, and then raw folder in that order. If the the file is only found in the
+        raw folder, it is copied to the interim folder and uncompressed if required.
+
+        Parameters
+        ----------
+        name : str or pathlib.Path
+            The basename of the file to be looked for.
+
+        copy : bool, optional
+            Normally files are copied from raw to interim. If this is False, raw files
+            will be decompressed in place but not copied to the interim folder.
+
+        Returns
+        -------
+        pathlib.Path : the full path to the desired file in the correct folder.
+
+        """
+        backup = self.backup / name
+        cache = self.cache_dir / name
+
+        if hasattr(self, "backup") and backup.exists()\
+            and (not cache.exists()):
+            if copy:
+                logging.info(
+                    f"\n    {self.name}: Copying {name} to local cache"
+                )
+
+                cache.parent.mkdir(parents=True, exist_ok=True)
+                try:
+                    copyfile(backup, cache)
+                except IsADirectoryError:
+                    copytree(backup, cache)
+            return cache
+
+        elif cache.exists() and hasattr(self, "backup")\
+            and (not backup.exists()):
+            if copy:
+                logging.info(
+                    f"\n    {self.name}: Copying {name} to cache backup"
+                )
+
+                backup.parent.mkdir(parents=True, exist_ok=True)
+                try:
+                    copyfile(cache, backup)
+                except IsADirectoryError:
+                    copytree(cache, backup)
+            return cache
+
+        elif cache.exists() or backup.exists():
+            return cache
+
+        elif (not cache.exists())\
+            and ((not cache.exists()) or (not hasattr(self, "backup"))):
+            return None
+
+        else:
+            return None
+
 
     def get_trials(self):
         data, meta = self.concat_raw_data()
@@ -85,10 +147,12 @@ class Session(BaseMeta):
         output: 
         """
         # get directories
-        data_path = self.cache_dir\
-                    + f"trials/{self.mouse_id}_{self.date}_trials.h5"
-        meta_path = self.cache_dir\
-                    + f"trials/{self.mouse_id}_{self.date}_trial_meta.h5"
+        data_path = self.find_file(
+            f"trials/{self.mouse_id}_{self.date}_trials.h5"
+        )
+        meta_path = self.find_file(
+            f"trials/{self.mouse_id}_{self.date}_trial_meta.h5"
+        )
 
         try:
             data = file_utils.read_hdf5(data_path)
@@ -98,7 +162,7 @@ class Session(BaseMeta):
                 f"{self.date} is loaded."
             )
 
-        except FileNotFoundError:
+        except (FileNotFoundError, NotImplementedError):
             logging.warning(
                 f"\n> Concatenated trials not found for {self.mouse_id}, "
                    f"{self.date} extract now.")
