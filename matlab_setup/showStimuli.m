@@ -108,6 +108,7 @@ function showStimuli(par)
         % Initialise the drawers. This should be before the actual drawing
         % begins.
         par.w = w;
+        par.arduinoObj = arduinoObj;
         if par.natMovie == 1
             if par.movieNum == 1;
                 moviefile = 'C:\Program Files\VisStim\NaturalMovies\movie1.avi';
@@ -178,7 +179,6 @@ function showStimuli(par)
         if par.sparseNoise == 1
             [par, data_all] = stimuli.SparseNoise(par);
         elseif par.natMovie == 1
-            par.arduinoObj = arduinoObj;
             [par, data_all] = stimuli.NaturalMovie(par);
         else
             Seq_time = {};
@@ -190,6 +190,7 @@ function showStimuli(par)
             % Animationloop:
             write(arduinoObj,'2',"char"); % switch on the IR LED
             for drawer = stimulusDrawers
+                drawer.setDrawingParameters(par);
                 % added by Tom 
                 n_draws=n_draws+1;
                 write(arduinoObj,'1',"char"); % sync
