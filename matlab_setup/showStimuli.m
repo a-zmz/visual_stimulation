@@ -156,6 +156,9 @@ function showStimuli(par)
                 
         warning('on');
         par.Trigger_time=GetSecs;
+        write(arduinoObj,'1',"char"); % sync
+        % Allow the ~50 ms pulse to finish and leave a LOW gap.
+        WaitSecs(0.150);
         par.Trigger_datenum = now;
         c=clock;
         screenNumber = par.screenNumber;
