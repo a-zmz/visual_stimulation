@@ -172,8 +172,6 @@ function showStimuli(par)
         % --------------------------------------------------------------------
         %                               DRAW
 
-            
-            
         if par.sparseNoise == 1
             [par, data_all] = stimuli.SparseNoise(par);
         elseif par.natMovie == 1
@@ -182,18 +180,16 @@ function showStimuli(par)
         else
             Seq_time = {};
             ii=0;
-            
-         
          
          for numRect = [1:nRows*nCols] 
             dstRect = destRectList(numRect, :);
             n_draws=0;
             % Animationloop:
-            write(arduinoObj,'2',"char");
+            write(arduinoObj,'2',"char"); % switch on the IR LED
             for drawer = stimulusDrawers
                 % added by Tom 
                 n_draws=n_draws+1;
-                write(arduinoObj,'1',"char");  %switch on the IR LED
+                write(arduinoObj,'1',"char"); % sync
 
                 if explore == 't'
                 pointerxy = get(0, 'PointerLocation');
