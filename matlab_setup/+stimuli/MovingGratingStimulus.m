@@ -107,7 +107,6 @@ classdef MovingGratingStimulus < stimuli.GratingStimulus
                 %   
             obj.drawGrating(srcRect, dstRect, obj.textureId);
             startTime = Screen('Flip', obj.w, lastEndTime + (obj.waitframes - 0.5) * obj.ifi);
-            write(obj.par.arduinoObj, '1', "char"); % request pulse after onset flip
             endTime = startTime + T;
 
             xdim=round(obj.visiblesizeX./(obj.par.nCols));
@@ -154,7 +153,10 @@ classdef MovingGratingStimulus < stimuli.GratingStimulus
             srcRect = [0 0 xdim ydim];
 
             obj.drawGrating(srcRect, dstRect, obj.textureId);
-            startTime = Screen('Flip', obj.w);
+            startTime = Screen('Flip', obj.w); % S timestamp
+
+            write(obj.par.arduinoObj, '1', "char"); % request pulse after onset flip
+
             obj.drawGrating(srcRect, dstRect, obj.textureId);
             staticEndTime = Screen('Flip', obj.w, startTime + obj.par.timeStatic);
 

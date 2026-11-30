@@ -190,10 +190,8 @@ function showStimuli(par)
             % Animationloop:
             write(arduinoObj,'2',"char"); % switch on the IR LED
             for drawer = stimulusDrawers
-                drawer.setDrawingParameters(par);
                 % added by Tom 
                 n_draws=n_draws+1;
-                write(arduinoObj,'1',"char"); % sync
 
                 if explore == 't'
                 pointerxy = get(0, 'PointerLocation');
