@@ -217,7 +217,165 @@ class Session(BaseMeta):
         # are the START of the segment (i.e., if we have timestamps of 0.02,
         # 1.05 for black and gray, black started at 0.02 and lasted for 1.03s)
 
-        # we could keep the same temporal sampling frequency as vr, i.e., 2000Hz
 
+    def sync_streams(self, SAMPLE_RATE, sync_idx):
+        """
+        upsample vr data to synchronise with neural data.
+
+        params
+        ===
+        SAMPLE_RATE: int, target sampling rate.
+
+        sync_idx: array like, index of sync pulse in the reference data stream.
+
+        return
+        ===
+        output: pd dataframe of upsampled vr data. its index is in
+            reference data stream, and its time_in_reference = index/SAMPLE_RATE.
+        """
+        synced_path = self.cache_dir / "synched" / f"{self.name}_vis_synced.h5"
+        synced_path.parent.mkdir(parents=True, exist_ok=True)
         assert 0
 
+        try:
+            synced = file_utils.read_hdf5(synced_path)
+            logging.info(f"\n> synced data of {self.name} loaded.")
+
+        except:
+            logging.info(f"\n> Synchronising behaviour with neural of "
+                        f"session {self.name}...")
+            synced = self._sync_streams(SAMPLE_RATE, sync_idx)
+            file_utils.write_hdf5(synced_path, synced)
+
+
+        return output
+
+
+    def _sync_streams(self, SAMPLE_RATE, sync_idx):
+        data, meta = self.get_trials()
+
+        # identify start of trials by ~900ms long pulse
+        trial_starts = np.where(
+            ((np.diff(sync_idx) > 0.9*SAMPLE_RATE)
+            & (np.diff(sync_idx) < 0.95*SAMPLE_RATE))
+        )[0] + 1
+
+        if (self.mouse_id == "FRCN00") and (self.date == "20260916"):
+            # trials with incorrect number of syncs and data not saved
+            bad_trials = [6, 7]
+
+        trial_onset_off_idx = sync_idx[trial_starts]
+        trial_onset_idx = sync_idx[trial_starts-1]
+
+        output = {key: [] for key in data}
+        # check number of sync pulses in between, compare it to meta
+        i = 0
+        for t, idx in enumerate(trial_onset_off_idx):
+            if t in bad_trials:
+                logging.warning(f"\n> Skip bad trial {t}")
+                continue
+
+            # get trial stim type and its data
+            stim_type = meta.loc[i, "stim_type"]
+            trial_data = data[stim_type].query("trial_id == @i").copy()
+
+            # get sync pulses of current trial
+            if t + 1 == trial_onset_idx.size:
+                # for last trial
+                trial_syncs = sync_idx[sync_idx > idx]
+            else:
+                trial_syncs = sync_idx[
+                    (sync_idx > idx) & (sync_idx < trial_onset_idx[t+1])
+                ]
+
+            # NOTE nov 30 2026
+            # here we r making a BIG assumption that the last pulse onset and
+            # the trial end time in matlab are the same, which might not be.
+            # this needs to be optimised in the future
+
+            if stim_type in ["retinotopy", "gratings"]:
+                # double check number of trial syncs
+                if "retinotopy" in stim_type:
+                    # 3 rows * 4 cols * 8 gratings + 1 end = 97
+                    assert trial_syncs.size == 97 * 2
+                if "gratings" in stim_type:
+                    # 12 gratings + 11 between gray + 2 pre & post gray + 2 pre
+                    # & post black + 1 end = 28
+                    assert trial_syncs.size == 28 * 2
+
+                in_ref = self._sync_gratings(
+                    SAMPLE_RATE,
+                    trial_data,
+                    trial_syncs,
+                )
+
+            elif "movie" in stim_type:
+                in_ref = self._sync_movie(
+                    SAMPLE_RATE,
+                    trial_data,
+    def _sync_gratings(self, SAMPLE_RATE, trial_data, trial_syncs):
+        """
+        retinotopy sync: total num of gratings + 1 end
+        trial time 0 -> 50ms pulse sent -> screen flip, and we do not know
+        """
+        # latency between trial 0 and 50ms pulse onset
+        ref_trial_duration =\
+            (trial_syncs[-2] - trial_syncs[0]) / SAMPLE_RATE
+
+        # get latency between sync pulse and trial timestamp
+        latency = ref_trial_duration - trial_data.time.iloc[-1]
+        trial_data["latency"] = latency
+
+        # correct trial time by latency
+        corrected_time = trial_data.time + latency
+
+        # convert to ref idx
+        synced_idx = (
+            np.round(corrected_time.values * SAMPLE_RATE).astype(int)
+            + trial_syncs[0]
+        )
+        trial_data.index = synced_idx
+
+        return  trial_data
+
+
+    def _sync_movie(self, SAMPLE_RATE, trial_data, trial_syncs):
+        """
+        Before Sept 29 2026, we have three reference points: movie start sync,
+        movie end sync, and end.
+        After Sept 29 2026, we have four: also pre movie gray sync.
+        """
+
+        sync_idx = (
+            trial_data.where(trial_data.event.isin(self.HAS_SYNC))
+            .dropna().index
+        )
+
+        # convert to index
+        as_idx = np.round(
+            trial_data.time.loc[sync_idx].values * SAMPLE_RATE
+        ).astype(int)
+        # zero at first index
+        zeroed = as_idx - as_idx[0]
+
+        # correct by rising edges
+        idx_latency = trial_syncs[::2] - (zeroed + trial_syncs[0])
+        latency = idx_latency / SAMPLE_RATE
+
+        # log latency
+        trial_data["latency"] = np.nan
+        trial_data.loc[sync_idx, "latency"] = latency
+
+        # create index for synchronised data
+        temp = np.zeros(trial_data.shape[0])
+        temp[sync_idx] = latency
+        corrected_idx = (
+            np.round((trial_data.time.values + temp) * SAMPLE_RATE).astype(int)
+        )
+        synced_idx = (
+            corrected_idx - corrected_idx[sync_idx[0]] + trial_syncs[0]
+        )
+
+        trial_data.index = synced_idx
+
+        return  trial_data
