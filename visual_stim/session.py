@@ -167,7 +167,12 @@ class Session(BaseMeta):
                 f"{self.date} is loaded."
             )
 
-        except (FileNotFoundError, NotImplementedError):
+        except (NameError, FileNotFoundError, NotImplementedError):
+            data_path = self.cache_dir /\
+                f"trials/{self.mouse_id}_{self.date}_trials.h5"
+            meta_path = self.cache_dir /\
+                f"trials/{self.mouse_id}_{self.date}_trial_meta.h5"
+
             logging.warning(
                 f"\n> Concatenated trials not found for {self.mouse_id}, "
                    f"{self.date} extract now.")
