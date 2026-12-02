@@ -6,10 +6,11 @@ from shutil import copyfile, copytree
 import pandas as pd
 import numpy as np
 
-from common_utils import file_utils
+from common_utils import file_utils, math_utils
 
 from visual_stim.base import BaseMeta
 from visual_stim.configs import *
+from visual_stim.constants import *
 from visual_stim.trial import Trial
 
 class Session(BaseMeta):
