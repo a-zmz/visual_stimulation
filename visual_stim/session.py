@@ -314,6 +314,45 @@ class Session(BaseMeta):
                 in_ref = self._sync_movie(
                     SAMPLE_RATE,
                     trial_data,
+                    trial_syncs,
+                )
+
+            # extend the index
+            full_ref = np.arange(
+                in_ref.index[0],
+                in_ref.index[-1]+1,
+            )
+
+            # get timestamps
+            timestamps = math_utils.interpolate_1d(
+                x=in_ref.index,
+                y=in_ref.time,
+                xnew=full_ref,
+                kind="linear",
+            )
+
+            cols = []
+            for col in in_ref.columns[1:]:
+                interped = in_ref[col].reindex(full_ref, method="ffill")
+                cols.append(interped)
+
+            df = pd.concat(cols, axis=1)
+
+            assert 0
+            output[stim_type].append(df)
+            # manually log i to skip broken trials
+            i += 1
+
+        # concat data and remove empty
+        synced = {
+            key: pd.concat(frames, axis=0)
+            for key, frames in output.items()
+            if len(frames) > 0
+        }
+
+        return synced
+
+
     def _sync_gratings(self, SAMPLE_RATE, trial_data, trial_syncs):
         """
         retinotopy sync: total num of gratings + 1 end
