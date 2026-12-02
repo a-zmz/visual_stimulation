@@ -28,6 +28,10 @@ class Session(BaseMeta):
         self.data_dir = data_dir
         self.meta_path = meta_path
 
+        self.HAS_SYNC = ["MovieStartSync", "MovieEndSync", "E"]
+        if int(date) > SYNC_CHANGE_DATE:
+            self.HAS_SYNC.insert(0, "PreMovieGray")
+
 
     @classmethod
     def get_session(cls, mouse_dir=None, date=None, cache_dir=None, backup=None):
@@ -385,6 +389,9 @@ class Session(BaseMeta):
         movie end sync, and end.
         After Sept 29 2026, we have four: also pre movie gray sync.
         """
+        assert trial_syncs.size == len(self.HAS_SYNC) * 2
+        # make sure only events with sync has sync == 1
+        trial_data.loc[~trial_data["event"].isin(self.HAS_SYNC), "sync"] = 0
 
         sync_idx = (
             trial_data.where(trial_data.event.isin(self.HAS_SYNC))
