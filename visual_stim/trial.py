@@ -151,11 +151,6 @@ class Trial():
 
         df["status"] = status
 
-        # NOTE the end sync comes from showStimuli.m line 236
-        df["sync"] = df["event"].isin(
-            ["PreMovieGray", "MovieStartSync", "MovieEndSync", "E"]
-        ).astype(int)
-
         # sort chronionologically cuz event M should happen BEFORE start sync
         df = df.sort_values("time", kind="stable").reset_index(drop=True)
 
@@ -193,11 +188,6 @@ class Trial():
         # here the timestamp is when stim displayed on screen, arduino sync
         # pulse was sent BEFORE all non-drifting status was displayed, except
         # for end, sync pulse was sent AFTER
-
-        # add sync
-        df["sync"] = 0
-        not_drifting = [not ScreenStatus.from_str(x).drifting for x in df.status]
-        df.loc[not_drifting, "sync"] = 1
 
         if "retinotopy" in self.stim_type:
             data = self._extract_retinotopy(df, params)
