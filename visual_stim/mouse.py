@@ -77,14 +77,14 @@ class Mouse:
         try:
             assert backup_mouse.exists() and backup_mouse.is_dir()
         except:
-            os.mkdir(raw_backup / f"{mouse_id}")
+            backup_mouse.mkdir(parents=True, exist_ok=True)
             logging.info(f"\n> Created {mouse_id} folder in raw_backup.")
 
         # check if mouse folder exists in interim
         try:
             assert interim_mouse.exists() and interim_mouse.is_dir()
         except:
-            os.mkdir(interim / f"{mouse_id}")
+            interim_mouse.mkdir(parents=True, exist_ok=True)
             logging.info(f"\n> Created {mouse_id} folder in interim.")
 
         # map out sessions in raw
