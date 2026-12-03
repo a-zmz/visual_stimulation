@@ -252,7 +252,6 @@ class Session(BaseMeta):
         """
         synced_path = self.cache_dir / "synched" / f"{self.name}_vis_synced.h5"
         synced_path.parent.mkdir(parents=True, exist_ok=True)
-        assert 0
 
         try:
             synced = file_utils.read_hdf5(synced_path)
@@ -263,7 +262,7 @@ class Session(BaseMeta):
                         f"session {self.name}...")
             synced = self._sync_streams(SAMPLE_RATE, sync_idx)
             file_utils.write_hdf5(synced_path, synced)
-
+            self.find_file(f"synched/{self.name}_vis_synced.h5")
 
         return output
 
