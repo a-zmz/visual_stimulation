@@ -372,72 +372,71 @@ class Session(BaseMeta):
         return synced
 
 
-    def _sync_gratings(self, SAMPLE_RATE, trial_data, trial_syncs):
+    def _sync_gratings(self, SAMPLE_RATE, data, syncs):
         """
         retinotopy sync: total num of gratings + 1 end
         trial time 0 -> 50ms pulse sent -> screen flip, and we do not know
         """
         # latency between trial 0 and 50ms pulse onset
         ref_trial_duration =\
-            (trial_syncs[-2] - trial_syncs[0]) / SAMPLE_RATE
+            (syncs[-2] - syncs[0]) / SAMPLE_RATE
 
         # get latency between sync pulse and trial timestamp
-        latency = ref_trial_duration - trial_data.time.iloc[-1]
-        trial_data["latency"] = latency
+        latency = ref_trial_duration - data.time.iloc[-1]
+        data["latency"] = latency
 
         # correct trial time by latency
-        corrected_time = trial_data.time + latency
+        corrected_time = data.time + latency
 
         # convert to ref idx
         synced_idx = (
             np.round(corrected_time.values * SAMPLE_RATE).astype(int)
-            + trial_syncs[0]
+            + syncs[0]
         )
-        trial_data.index = synced_idx
+        data.index = synced_idx
 
-        return  trial_data
+        # correct end screen col & row id 
+        data.loc[data.status.eq("end"),["col", "row"]] = 0
+
+        return  data
 
 
-    def _sync_movie(self, SAMPLE_RATE, trial_data, trial_syncs):
+    def _sync_movie(self, SAMPLE_RATE, data, syncs):
         """
         Before Sept 29 2026, we have three reference points: movie start sync,
         movie end sync, and end.
         After Sept 29 2026, we have four: also pre movie gray sync.
         """
-        assert trial_syncs.size == len(self.HAS_SYNC) * 2
-        # make sure only events with sync has sync == 1
-        trial_data.loc[~trial_data["event"].isin(self.HAS_SYNC), "sync"] = 0
-
+        assert syncs.size == len(self.HAS_SYNC) * 2
         sync_idx = (
-            trial_data.where(trial_data.event.isin(self.HAS_SYNC))
-            .dropna().index
+            data.where(data.event.isin(self.HAS_SYNC))
+            .dropna(how="all").index
         )
 
         # convert to index
         as_idx = np.round(
-            trial_data.time.loc[sync_idx].values * SAMPLE_RATE
+            data.time.loc[sync_idx].values * SAMPLE_RATE
         ).astype(int)
         # zero at first index
         zeroed = as_idx - as_idx[0]
 
         # correct by rising edges
-        idx_latency = trial_syncs[::2] - (zeroed + trial_syncs[0])
+        idx_latency = syncs[::2] - (zeroed + syncs[0])
         latency = idx_latency / SAMPLE_RATE
 
         # log latency
-        trial_data["latency"] = np.nan
-        trial_data.loc[sync_idx, "latency"] = latency
+        data["latency"] = np.nan
+        data.loc[sync_idx, "latency"] = latency
 
         # create index for synchronised data
-        temp = np.zeros(trial_data.shape[0])
+        temp = np.zeros(data.shape[0])
         temp[sync_idx] = latency
         corrected_idx = (
-            np.round((trial_data.time.values + temp) * SAMPLE_RATE).astype(int)
+            np.round((data.time.values + temp) * SAMPLE_RATE).astype(int)
         )
         synced_idx = (
-            corrected_idx - corrected_idx[sync_idx[0]] + trial_syncs[0]
+            corrected_idx - corrected_idx[sync_idx[0]] + syncs[0]
         )
 
-        trial_data.index = synced_idx
-
-        return  trial_data
+        data.index = synced_idx
+        return  data
