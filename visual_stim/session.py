@@ -412,10 +412,9 @@ class Session(BaseMeta):
         After Sept 29 2026, we have four: also pre movie gray sync.
         """
         assert syncs.size == len(self.HAS_SYNC) * 2
-        sync_idx = (
-            data.where(data.event.isin(self.HAS_SYNC))
-            .dropna(how="all").index
-        )
+
+        sync_idx = np.where(data.event.isin(self.HAS_SYNC))[0]
+        no_sync_idx = np.where(~data.event.isin(self.HAS_SYNC))[0]
 
         # convert to index
         as_idx = np.round(
