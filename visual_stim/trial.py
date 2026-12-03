@@ -159,6 +159,7 @@ class Trial():
         # frame to the second the time difference is less than 5ms, hence we
         # remove the event M
         df = df[df["event"] != "M"]
+        df.reset_index(inplace=True)
 
         return df
 
