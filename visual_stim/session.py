@@ -264,7 +264,7 @@ class Session(BaseMeta):
             file_utils.write_hdf5(synced_path, synced)
             self.find_file(f"synched/{self.name}_vis_synced.h5")
 
-        return output
+        return synced
 
 
     def _sync_streams(self, SAMPLE_RATE, sync_idx):
