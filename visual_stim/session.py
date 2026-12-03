@@ -414,30 +414,26 @@ class Session(BaseMeta):
         sync_idx = np.where(data.event.isin(self.HAS_SYNC))[0]
         no_sync_idx = np.where(~data.event.isin(self.HAS_SYNC))[0]
 
-        # convert to index
-        as_idx = np.round(
-            data.time.loc[sync_idx].values * SAMPLE_RATE
-        ).astype(int)
-        # zero at first index
-        zeroed = as_idx - as_idx[0]
+        # zero matlab timestamps at first sync pulse
+        zeroed = data.time - data.loc[sync_idx[0], "time"]
 
-        # correct by rising edges
-        idx_latency = syncs[::2] - (zeroed + syncs[0])
-        latency = idx_latency / SAMPLE_RATE
-
-        # log latency
-        data["latency"] = np.nan
-        data.loc[sync_idx, "latency"] = latency
-
-        # create index for synchronised data
-        temp = np.zeros(data.shape[0])
-        temp[sync_idx] = latency
-        corrected_idx = (
-            np.round((data.time.values + temp) * SAMPLE_RATE).astype(int)
+        idx = np.zeros(data.shape[0]).astype(int)
+        # at sync pulse, use sync pulse as index 
+        idx[sync_idx] = zeroed.iloc[sync_idx] * SAMPLE_RATE + syncs[0]
+        
+        # without sync pulse, use timestamp as index
+        idx[no_sync_idx] = (
+            (zeroed.loc[no_sync_idx] * SAMPLE_RATE + syncs[0])
+            .values.astype(int)
         )
-        synced_idx = (
-            corrected_idx - corrected_idx[sync_idx[0]] + syncs[0]
-        )
+        data.index = idx
 
-        data.index = synced_idx
+        # log latency in second
+        latency = np.full(data.shape[0], np.nan)
+        latency[sync_idx] = (
+            (syncs[::2] - syncs[0]) / SAMPLE_RATE
+            - zeroed.iloc[sync_idx]
+        ).values
+        data["latency"] = latency
+
         return  data
