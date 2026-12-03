@@ -353,11 +353,14 @@ class Session(BaseMeta):
                     in_ref[col].reindex(full_ref, method="ffill")
                 )
             df = pd.concat(cols, axis=1)
-            df["time"] = timestamps
-            # move to first col
-            df = df[['time'] + [col for col in df.columns if col != 'time']]
 
-            assert 0
+            df["matlab_time"] = timestamps
+            # move matlab timestamps to first col
+            df = (
+                df[["matlab_time"]
+                + [col for col in df.columns if col != "matlab_time"]]
+            )
+
             output[stim_type].append(df)
             # manually log i to skip broken trials
             i += 1
