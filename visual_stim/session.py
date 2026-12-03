@@ -398,8 +398,9 @@ class Session(BaseMeta):
         )
         data.index = synced_idx
 
-        # correct end screen col & row id 
-        data.loc[data.status.eq("end"),["col", "row"]] = 0
+        if np.isin(["col", "row"], data.columns).all():
+            # correct end screen col & row id 
+            data.loc[data.status.eq("end"),["col", "row"]] = 0
 
         return  data
 
