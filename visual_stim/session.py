@@ -380,11 +380,9 @@ class Session(BaseMeta):
         retinotopy sync: total num of gratings + 1 end
         trial time 0 -> 50ms pulse sent -> screen flip, and we do not know
         """
-        # latency between trial 0 and 50ms pulse onset
+        # get latency between sync pulse and trial matlab timestamp
         ref_trial_duration =\
             (syncs[-2] - syncs[0]) / SAMPLE_RATE
-
-        # get latency between sync pulse and trial timestamp
         latency = ref_trial_duration - data.time.iloc[-1]
         data["latency"] = latency
 
