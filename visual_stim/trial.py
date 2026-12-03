@@ -154,6 +154,12 @@ class Trial():
         # sort chronionologically cuz event M should happen BEFORE start sync
         df = df.sort_values("time", kind="stable").reset_index(drop=True)
 
+        # NOTE dec 3 2026
+        # min resolvable time step at 2k Hz is 5ms, sometimes between the first
+        # frame to the second the time difference is less than 5ms, hence we
+        # remove the event M
+        df = df[df["event"] != "M"]
+
         return df
 
 
