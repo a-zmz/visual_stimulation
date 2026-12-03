@@ -181,6 +181,13 @@ class Session(BaseMeta):
             file_utils.write_hdf5(data_path, data)
             file_utils.write_hdf5(meta_path, meta)
 
+            self.find_file(
+                f"trials/{self.mouse_id}_{self.date}_trials.h5"
+            )
+            self.find_file(
+                f"trials/{self.mouse_id}_{self.date}_trial_meta.h5"
+            )
+
         except (KeyError, ValueError, OSError) as e:
             logging.error(f"\nError loading HDF5 file: {e}")
             raise
