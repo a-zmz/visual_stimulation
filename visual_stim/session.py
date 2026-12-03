@@ -349,10 +349,13 @@ class Session(BaseMeta):
 
             cols = []
             for col in in_ref.columns[1:]:
-                interped = in_ref[col].reindex(full_ref, method="ffill")
-                cols.append(interped)
-
+                cols.append(
+                    in_ref[col].reindex(full_ref, method="ffill")
+                )
             df = pd.concat(cols, axis=1)
+            df["time"] = timestamps
+            # move to first col
+            df = df[['time'] + [col for col in df.columns if col != 'time']]
 
             assert 0
             output[stim_type].append(df)
