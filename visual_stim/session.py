@@ -310,6 +310,9 @@ class Session(BaseMeta):
             # this needs to be optimised in the future
 
             if stim_type in ["retinotopy", "gratings"]:
+                spatial_freq = meta.loc[i, "spatial_frequency"]
+                trial_data["spatial_freq"] = spatial_freq
+
                 # double check number of trial syncs
                 if "retinotopy" in stim_type:
                     # 3 rows * 4 cols * 8 gratings + 1 end = 97
