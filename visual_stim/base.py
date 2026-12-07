@@ -142,6 +142,56 @@ class Retinotopy(IntEnum):
     """
     NONE = 0
 
+    # Row 0, column 0
+    ROW_0_COL_0_ORI_0   = auto()
+    ROW_0_COL_0_ORI_45  = auto()
+    ROW_0_COL_0_ORI_90  = auto()
+    ROW_0_COL_0_ORI_135 = auto()
+    ROW_0_COL_0_ORI_180 = auto()
+    ROW_0_COL_0_ORI_225 = auto()
+    ROW_0_COL_0_ORI_270 = auto()
+    ROW_0_COL_0_ORI_315 = auto()
+
+    # Row 0, column 1
+    ROW_0_COL_1_ORI_0   = auto()
+    ROW_0_COL_1_ORI_45  = auto()
+    ROW_0_COL_1_ORI_90  = auto()
+    ROW_0_COL_1_ORI_135 = auto()
+    ROW_0_COL_1_ORI_180 = auto()
+    ROW_0_COL_1_ORI_225 = auto()
+    ROW_0_COL_1_ORI_270 = auto()
+    ROW_0_COL_1_ORI_315 = auto()
+
+    # Row 0, column 2
+    ROW_0_COL_2_ORI_0   = auto()
+    ROW_0_COL_2_ORI_45  = auto()
+    ROW_0_COL_2_ORI_90  = auto()
+    ROW_0_COL_2_ORI_135 = auto()
+    ROW_0_COL_2_ORI_180 = auto()
+    ROW_0_COL_2_ORI_225 = auto()
+    ROW_0_COL_2_ORI_270 = auto()
+    ROW_0_COL_2_ORI_315 = auto()
+
+    # Row 0, column 3
+    ROW_0_COL_3_ORI_0   = auto()
+    ROW_0_COL_3_ORI_45  = auto()
+    ROW_0_COL_3_ORI_90  = auto()
+    ROW_0_COL_3_ORI_135 = auto()
+    ROW_0_COL_3_ORI_180 = auto()
+    ROW_0_COL_3_ORI_225 = auto()
+    ROW_0_COL_3_ORI_270 = auto()
+    ROW_0_COL_3_ORI_315 = auto()
+
+    # Row 1, column 0
+    ROW_1_COL_0_ORI_0   = auto()
+    ROW_1_COL_0_ORI_45  = auto()
+    ROW_1_COL_0_ORI_90  = auto()
+    ROW_1_COL_0_ORI_135 = auto()
+    ROW_1_COL_0_ORI_180 = auto()
+    ROW_1_COL_0_ORI_225 = auto()
+    ROW_1_COL_0_ORI_270 = auto()
+    ROW_1_COL_0_ORI_315 = auto()
+
     # Row 1, column 1
     ROW_1_COL_1_ORI_0   = auto()
     ROW_1_COL_1_ORI_45  = auto()
@@ -172,15 +222,15 @@ class Retinotopy(IntEnum):
     ROW_1_COL_3_ORI_270 = auto()
     ROW_1_COL_3_ORI_315 = auto()
 
-    # Row 1, column 4
-    ROW_1_COL_4_ORI_0   = auto()
-    ROW_1_COL_4_ORI_45  = auto()
-    ROW_1_COL_4_ORI_90  = auto()
-    ROW_1_COL_4_ORI_135 = auto()
-    ROW_1_COL_4_ORI_180 = auto()
-    ROW_1_COL_4_ORI_225 = auto()
-    ROW_1_COL_4_ORI_270 = auto()
-    ROW_1_COL_4_ORI_315 = auto()
+    # Row 2, column 0
+    ROW_2_COL_0_ORI_0   = auto()
+    ROW_2_COL_0_ORI_45  = auto()
+    ROW_2_COL_0_ORI_90  = auto()
+    ROW_2_COL_0_ORI_135 = auto()
+    ROW_2_COL_0_ORI_180 = auto()
+    ROW_2_COL_0_ORI_225 = auto()
+    ROW_2_COL_0_ORI_270 = auto()
+    ROW_2_COL_0_ORI_315 = auto()
 
     # Row 2, column 1
     ROW_2_COL_1_ORI_0   = auto()
@@ -211,56 +261,6 @@ class Retinotopy(IntEnum):
     ROW_2_COL_3_ORI_225 = auto()
     ROW_2_COL_3_ORI_270 = auto()
     ROW_2_COL_3_ORI_315 = auto()
-
-    # Row 2, column 4
-    ROW_2_COL_4_ORI_0   = auto()
-    ROW_2_COL_4_ORI_45  = auto()
-    ROW_2_COL_4_ORI_90  = auto()
-    ROW_2_COL_4_ORI_135 = auto()
-    ROW_2_COL_4_ORI_180 = auto()
-    ROW_2_COL_4_ORI_225 = auto()
-    ROW_2_COL_4_ORI_270 = auto()
-    ROW_2_COL_4_ORI_315 = auto()
-
-    # Row 3, column 1
-    ROW_3_COL_1_ORI_0   = auto()
-    ROW_3_COL_1_ORI_45  = auto()
-    ROW_3_COL_1_ORI_90  = auto()
-    ROW_3_COL_1_ORI_135 = auto()
-    ROW_3_COL_1_ORI_180 = auto()
-    ROW_3_COL_1_ORI_225 = auto()
-    ROW_3_COL_1_ORI_270 = auto()
-    ROW_3_COL_1_ORI_315 = auto()
-
-    # Row 3, column 2
-    ROW_3_COL_2_ORI_0   = auto()
-    ROW_3_COL_2_ORI_45  = auto()
-    ROW_3_COL_2_ORI_90  = auto()
-    ROW_3_COL_2_ORI_135 = auto()
-    ROW_3_COL_2_ORI_180 = auto()
-    ROW_3_COL_2_ORI_225 = auto()
-    ROW_3_COL_2_ORI_270 = auto()
-    ROW_3_COL_2_ORI_315 = auto()
-
-    # Row 3, column 3
-    ROW_3_COL_3_ORI_0   = auto()
-    ROW_3_COL_3_ORI_45  = auto()
-    ROW_3_COL_3_ORI_90  = auto()
-    ROW_3_COL_3_ORI_135 = auto()
-    ROW_3_COL_3_ORI_180 = auto()
-    ROW_3_COL_3_ORI_225 = auto()
-    ROW_3_COL_3_ORI_270 = auto()
-    ROW_3_COL_3_ORI_315 = auto()
-
-    # Row 3, column 4
-    ROW_3_COL_4_ORI_0   = auto()
-    ROW_3_COL_4_ORI_45  = auto()
-    ROW_3_COL_4_ORI_90  = auto()
-    ROW_3_COL_4_ORI_135 = auto()
-    ROW_3_COL_4_ORI_180 = auto()
-    ROW_3_COL_4_ORI_225 = auto()
-    ROW_3_COL_4_ORI_270 = auto()
-    ROW_3_COL_4_ORI_315 = auto()
 
     @classmethod
     def from_params(cls, row, col, ori):
