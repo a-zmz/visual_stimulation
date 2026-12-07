@@ -267,8 +267,8 @@ class Trial():
         # position number (0–11), carried through all events in each block
         position = starts.cumsum() - 1
 
-        data["row"] = (position // self.n_cols).astype(int)
-        data["col"] = (position % self.n_cols).astype(int)
+        data["row"] = (position // self.n_cols + 1).astype(int)
+        data["col"] = (position % self.n_cols + 1).astype(int)
 
         return data
 
