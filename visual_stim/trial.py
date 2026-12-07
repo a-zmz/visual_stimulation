@@ -161,6 +161,12 @@ class Trial():
         df = df[df["event"] != "M"]
         df.reset_index(inplace=True, drop=True)
 
+        df["row"] = self.n_rows - 1
+        df["col"] = self.n_cols - 1
+        # NOTE dec 7 2026 gratings only have full screen so we do this dirty
+        # check here.
+        assert self.n_rows * self.n_cols == 1
+
         return df
 
 
@@ -234,6 +240,12 @@ class Trial():
         tokens = pd.Series(expanded, index=data.index)
         uniform_idx = data.index[data["status"].eq("uniform")]
         data.loc[uniform_idx, "status"] = tokens.loc[uniform_idx]
+
+        data["row"] = self.n_rows - 1
+        data["col"] = self.n_cols - 1
+        # NOTE dec 7 2026 gratings only have full screen so we do this dirty
+        # check here.
+        assert self.n_rows * self.n_cols == 1
 
         return data
 
