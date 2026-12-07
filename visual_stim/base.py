@@ -264,7 +264,7 @@ class Retinotopy(IntEnum):
 
     @classmethod
     def from_params(cls, row, col, ori):
-        return cls(f"ROW_{row}_COL_{col}_ORI_{ori}").value
+        return cls[f"ROW_{row}_COL_{col}_ORI_{ori}"].value
 
     @property
     def parameters(self):
