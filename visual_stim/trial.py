@@ -14,7 +14,7 @@ import pickle
 import numpy as np
 import pandas as pd
 
-from visual_stim.base import (StimulusType, Retinotopy, Movie, ScreenStatus,
+from visual_stim.base import (StimulusType, Movie, ScreenStatus,
                               GratingWaveStyle)
 from visual_stim.configs import *
 from visual_stim.constants import *
