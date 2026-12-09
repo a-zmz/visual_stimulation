@@ -11,3 +11,6 @@ LONG_PULSE_DURATION = 908 # millisecond
 
 # date when movie sync changed
 SYNC_CHANGE_DATE = 20260929
+
+# pre and post visual stim dark time
+DARK_DURATION = 300 # second; 5 mins
