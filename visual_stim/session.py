@@ -235,7 +235,7 @@ class Session(BaseMeta):
         # 1.05 for black and gray, black started at 0.02 and lasted for 1.03s)
 
 
-    def sync_streams(self, SAMPLE_RATE, sync_idx):
+    def sync_streams(self, SAMPLE_RATE, sync_idx, rec_duration):
         """
         upsample vr data to synchronise with neural data.
 
@@ -260,14 +260,14 @@ class Session(BaseMeta):
         except:
             logging.info(f"\n> Synchronising behaviour with neural of "
                         f"session {self.name}...")
-            synced = self._sync_streams(SAMPLE_RATE, sync_idx)
+            synced = self._sync_streams(SAMPLE_RATE, sync_idx, rec_duration)
             file_utils.write_hdf5(synced_path, synced)
             self.find_file(f"synched/{self.name}_vis_synced.h5")
 
         return synced
 
 
-    def _sync_streams(self, SAMPLE_RATE, sync_idx):
+    def _sync_streams(self, SAMPLE_RATE, sync_idx, rec_duration):
         data, meta = self.get_trials()
 
         # identify start of trials by ~900ms long pulse
@@ -373,6 +373,28 @@ class Session(BaseMeta):
             for key, frames in output.items()
             if len(frames) > 0
         }
+
+        # pre stim dark ends before the rise of first sync pulse
+        pre_dark_off = sync_idx[0] - 1
+        pre_dark_on = pre_dark_off - DARK_DURATION * SAMPLE_RATE
+        if pre_dark_on < 0:
+            pre_dark_on = 0
+
+        # post stim dark starts after the fall of last sync pulse
+        post_dark_on = sync_idx[-1] + 1
+        post_dark_off = post_dark_on + DARK_DURATION * SAMPLE_RATE
+        if post_dark_off > rec_duration:
+            post_dark_off = rec_duration
+
+        dark_idx = [pre_dark_on, pre_dark_off, post_dark_on, post_dark_off]
+        darks = pd.DataFrame(
+            np.full((4, output["retinotopy"][0].shape[1]), np.nan),
+            index=dark_idx,
+            columns=output["retinotopy"][0].columns,
+        )
+        darks["status"] = "black"
+
+        synced["dark"] = darks
 
         return synced
 
