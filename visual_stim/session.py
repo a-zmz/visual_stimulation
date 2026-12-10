@@ -329,6 +329,8 @@ class Session(BaseMeta):
                 )
 
             elif "movie" in stim_type:
+                assert meta.loc[i, "movie_type"] is not np.nan
+                trial_data["movie_type"] = meta.loc[i, "movie_type"]
                 in_ref = self._sync_movie(
                     SAMPLE_RATE,
                     trial_data,
