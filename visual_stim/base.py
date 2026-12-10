@@ -4,7 +4,7 @@ Objects that represents metadata from a session.
 import re
 from pathlib import Path
 
-from enum import IntFlag, IntEnum, auto, unique
+from enum import IntFlag, IntEnum, auto, unique, Flag
 from functools import reduce
 from itertools import product
 from operator import or_
@@ -86,6 +86,9 @@ class BaseMeta:
         return meta
 
 
+"""
+>>> to allow combine visual stim properties into one label >>>
+"""
 def _bits(x):
     """Each set bit of x, lowest first."""
     x = int(x)
@@ -94,7 +97,6 @@ def _bits(x):
         yield b
         x ^= b
 
-
 def as_label(x):
     """Property member -> combined label. Combined labels and VR flags pass through."""
     if isinstance(x, PropertyFlag):
@@ -102,6 +104,149 @@ def as_label(x):
             raise TypeError(f"{type(x).__name__} is not part of any combine() call")
         return _COMBINED[type(x)].from_parts(x)
     return x
+
+def combine(name, spec, module=None):
+    """Build one label class from separate PropertyFlag classes.
+
+    spec: [(field_name, PropertyClass, reserved_bits), ...], packed in order.
+    Reserved widths mean adding a value to one property never moves the others.
+    """
+    members, layout, offset = {}, {}, 0
+
+    def put(key, value):
+        if key in members:
+            raise ValueError(f"'{key}' is defined in two places; rename one")
+        members[key] = value
+
+    for field, prop, width in spec:
+        singles = [m.value for m in prop.__members__.values()
+                   if m.value and not m.value & (m.value - 1)]
+        if max(singles).bit_length() > width:
+            raise ValueError(f"{prop.__name__} needs more than {width} bits")
+        for key, m in prop.__members__.items():
+            if m.value:
+                # values and combos
+                put(key, m.value << offset)
+        # field mask, e.g. Stim.direction
+        put(field, reduce(or_, singles) << offset)
+        layout[prop] = (field, offset, width)
+        offset += width
+    if offset > 63:
+        raise ValueError(f"layout uses {offset} bits; int64 allows 63")
+
+    cls = CombinedFlag(name, members, module=module)
+    cls._layout = layout
+    _COMBINED.update(dict.fromkeys(layout, cls))
+    return cls
+
+def _combined_or(self, other):
+    """
+    Stim | x and x | Stim: shift PropertyFlag members into their own field first.
+    """
+    if isinstance(other, PropertyFlag):
+        other = type(self).from_parts(other)
+    elif isinstance(other, Flag) and not isinstance(other, type(self)):
+        raise TypeError(
+            f"can't combine {type(self).__name__} with {type(other).__name__}"
+        )
+    elif not isinstance(other, int):
+        return NotImplemented
+    # plain ints: no nested flag objects
+    return type(self)(int(self) | int(other))
+
+def conditions(query):
+    """
+    Designed conditions a query selects. Use it to check a query before
+    aligning.
+    """
+    return [Stim(int(c)) for c in VALID[match(VALID, as_label(query))]]
+
+def label_trial(stim_type, angle=None, row=0, col=0, status=None, sf=None,
+    movie_type=None):
+    """
+    Raw values of one trial -> Stim label. Unknown values raise KeyError.
+    (row, col) = (0, 0) maps to FULL_SCREEN through the ROW_0_COL_0 alias.
+    """
+    parts = [stim_type, StimulusPosition[f"ROW_{int(row)}_COL_{int(col)}"]]
+
+    if angle is not None:
+        parts.append(Direction.from_value(angle))
+
+    if sf is not None:
+        parts.append(SpatialFrequency.from_value(sf))
+
+    if movie_type is not None:
+        parts.append(Movie.from_str(movie_type))
+
+    return Stim.from_parts(*parts)
+
+
+def stim_labels(trials, stim_type):
+    """
+    Trial table (one row per trial) -> Stim ints, validated against DESIGN.
+    """
+    cols = {k: c for k, c in RAW[stim_type].items() if c in trials}
+    labels = np.array(
+        [int(label_trial(stim_type, **{k: rec[c] for k, c in cols.items()}))
+         for rec in trials[list(cols.values())].to_dict("records")],
+        dtype=np.int64,
+    )
+    # raises with condition names if anything is off
+    validate_labels(labels)
+
+    return labels
+
+def validate_labels(labels):
+    """Every trial must carry exactly one designed condition label."""
+    v = np.atleast_1d(np.asarray(labels, dtype=np.int64))
+    bad = np.unique(v[~np.isin(v, VALID)])
+    if not bad.size:
+        return
+    lines = []
+    for b in bad[:5]:
+        lab = Stim(int(b))
+        st = lab.get(StimulusType)
+        design = DESIGN.get(st)
+        if design is None:
+            lines.append(
+                f"{lab.describe()}: no DESIGN entry for stim type {st!r}"
+            )
+        else:
+            extra = Stim(int(lab) & ~int(design)).describe()
+            lines.append(
+                f"{lab.describe()}: not in DESIGN[{st.name}]"
+                + (f" (missing {extra})"
+                if extra else " (check one bit per field)")
+            )
+    raise ValueError(
+        f"{bad.size} label(s) outside the design:\n  " + "\n  ".join(lines)
+    )
+
+    return None
+
+def match(values, query):
+    """
+    Boolean mask of labels matching `query`.
+
+    Stim (has fields()): OR within a field, AND across fields; fields the query
+    doesn't mention are wildcards. Other flags (TrialTypes): (v & q) != 0.
+    """
+    query = as_label(query)
+    if not isinstance(query, IntFlag):
+        raise TypeError(f"expected a flag member, got {type(query).__name__}")
+    q = int(query)
+    if q == 0:
+        raise ValueError("an empty query matches nothing")
+    v = np.asarray(values, dtype=np.int64)
+    fields = query.fields() if hasattr(query, "fields") else (q,)
+    hit = np.ones(v.shape, dtype=bool)
+    for f in fields:
+        qf = q & int(f)
+        if qf:
+            hit &= (v & qf) != 0
+
+    return hit
+
 
 class _FlagMeta(type(IntFlag)):
     """Python >= 3.11 re-installs Flag.__or__ on every new Flag class, discarding
@@ -124,11 +269,6 @@ class PropertyFlag(IntFlag, metaclass=_FlagMeta):
 
 class CombinedFlag(IntFlag):
     """Base for the label class generated by combine(). Don't add members here."""
-
-    def __or__(self, other):
-        if isinstance(other, PropertyFlag):
-            other = type(self).from_parts(other)
-        return super().__or__(other)
 
     @classmethod
     def fields(cls):
@@ -171,42 +311,12 @@ class CombinedFlag(IntFlag):
         """'RETINOTOPY|D90|ROW_1_COL_2|SF_004'"""
         names = {}
         for n, m in type(self).__members__.items():
-            names.setdefault(m.value, n)        # first name wins: FULL_SCREEN, not ROW_0_COL_0
+            # first name wins: FULL_SCREEN, not ROW_0_COL_0
+            names.setdefault(m.value, n)
         return "|".join(names.get(b, hex(b)) for b in _bits(self))
-
-
-def combine(name, spec, module=None):
-    """Build one label class from separate PropertyFlag classes.
-
-    spec: [(field_name, PropertyClass, reserved_bits), ...], packed in order.
-    Reserved widths mean adding a value to one property never moves the others.
-    """
-    members, layout, offset = {}, {}, 0
-
-    def put(key, value):
-        if key in members:
-            raise ValueError(f"'{key}' is defined in two places; rename one")
-        members[key] = value
-
-    for field, prop, width in spec:
-        singles = [m.value for m in prop.__members__.values()
-                   if m.value and not m.value & (m.value - 1)]
-        if max(singles).bit_length() > width:
-            raise ValueError(f"{prop.__name__} needs more than {width} bits")
-        for key, m in prop.__members__.items():
-            if m.value:
-                put(key, m.value << offset)               # values and combos
-        put(field, reduce(or_, singles) << offset)        # field mask, e.g. Stim.direction
-        layout[prop] = (field, offset, width)
-        offset += width
-    if offset > 63:
-        raise ValueError(f"layout uses {offset} bits; int64 allows 63")
-
-    cls = CombinedFlag(name, members, module=module)
-    cls._layout = layout
-    _COMBINED.update(dict.fromkeys(layout, cls))
-    return cls
-
+"""
+<<< to allow combine visual stim properties into one label <<<
+"""
 
 class StimulusType(PropertyFlag):
     DARK = auto()
@@ -257,6 +367,10 @@ class Direction(PropertyFlag):
     step45 = cardinal | diagonal
     # gratings set (12)
     step30 = ori_0 | ori_30 | ori_60 | ori_90 | ori_120 | ori_150
+
+    @classmethod
+    def from_value(cls, value):
+        return cls[f"D{int(value)}"]
 
     @property
     def deg(self):
@@ -311,6 +425,10 @@ class SpatialFrequency(PropertyFlag):
     SF_004 = auto()
     SF_016 = auto()
 
+    @classmethod
+    def from_value(cls, value: float) -> str:
+        return cls[f"SF_{round(float(value) * 100):03d}"]
+
     @property
     def cpd(self):
         # SF_004 -> 0.04
@@ -319,8 +437,6 @@ class SpatialFrequency(PropertyFlag):
 
 class Movie(PropertyFlag):
     """
-    Each trial should have exactly one trial type, or NONE.
-
     We have 2 movies, both 60s.
     """
     # cage movie
@@ -333,105 +449,11 @@ class Movie(PropertyFlag):
     def from_value(cls, value: int) -> str:
         return cls(value).name.lower()
 
-Stim = combine("Stim", [
-    # field        class        reserved bits (append new fields at the end only)
-    ("stim_type",  StimulusType,      8),
-    ("direction",  Direction,        24),
-    ("stim_pos",   StimulusPosition, 16),
-    ("sf",         SpatialFrequency,  4),
-    ("movie",      Movie,             8),
-], module=__name__)
-
-if type(Direction.D0 | StimulusPosition.FULL_SCREEN) is not Stim:
-    raise RuntimeError("PropertyFlag | override lost; check _FlagMeta")
-
-DESIGN = {
-    StimulusType.RETINOTOPY: StimulusType.RETINOTOPY | Direction.step45 |
-    StimulusPosition.grid | SpatialFrequency.SF_004,
-    StimulusType.GRATINGS: StimulusType.GRATINGS | Direction.step30 | StimulusPosition.FULL_SCREEN | Stim.sf,
-    StimulusType.MOVIE: StimulusType.MOVIE | StimulusPosition.FULL_SCREEN | Stim.movie,
-}
-CONDITIONS = {p: Stim.expand(mask) for p, mask in DESIGN.items()}   # 96 + 24 + 2
-VALID = np.array([int(c) for conds in CONDITIONS.values() for c in conds], dtype=np.int64)
+    @classmethod
+    def from_str(cls, value: str) -> str:
+        return cls[str(value).strip().upper()]
 
 
-def validate_labels(labels):
-    """Every trial must carry exactly one designed condition label."""
-    v = np.asarray(labels, dtype=np.int64)
-    bad = np.unique(v[~np.isin(v, VALID)])
-    if bad.size:
-        raise ValueError("labels outside the design: "
-                         + ", ".join(Stim(int(b)).describe() for b in bad[:5]))
-
-
-def conditions(query):
-    """Designed conditions a query selects. Use it to check a query before aligning."""
-    return [Stim(int(c)) for c in VALID[match(VALID, as_label(query))]]
-
-
-# Which trial-table column feeds which property, per protocol
-RAW = {
-    StimulusType.RETINOTOPY: {"angle": "angle", "row": "row", "col": "col", "sf": "spatial_freq"},
-    StimulusType.GRATINGS:   {"angle": "angle", "row": "row", "col": "col", "sf": "spatial_freq"},
-    StimulusType.MOVIE:      {"movie": "movie"},
-}
-
-
-def label_trial(stim_type, angle=None, row=0, col=0, sf=None, movie=None):
-    """
-    Raw values of one trial -> Stim label. Unknown values raise KeyError.
-    (row, col) = (0, 0) maps to FULL_SCREEN through the ROW_0_COL_0 alias.
-    """
-    parts = [stim_type, StimulusPosition[f"ROW_{int(row)}_COL_{int(col)}"]]
-    if angle is not None:
-        parts.append(Direction[f"D{int(round(float(angle))) % 360}"])
-    if sf is not None:
-        parts.append(SpatialFrequency[f"SF_{round(float(sf) * 100):03d}"])
-    if movie is not None:
-        # if logged as int code: Movie(int(movie))
-        parts.append(Movie[str(movie).strip().upper()])
-    return Stim.from_parts(*parts)
-
-
-def stim_labels(trials, stim_type):
-    """
-    Trial table (one row per trial) -> Stim ints, validated against DESIGN.
-    """
-    cols = {k: c for k, c in RAW[stim_type].items() if c in trials}
-    labels = np.array(
-        [int(label_trial(stim_type, **{k: rec[c] for k, c in cols.items()}))
-         for rec in trials[list(cols.values())].to_dict("records")],
-        dtype=np.int64,
-    )
-    # raises with condition names if anything is off
-    validate_labels(labels)
-    return labels
-
-
-def match(values, query):
-    """
-    Boolean mask of labels matching `query`.
-
-    Stim (has fields()): OR within a field, AND across fields; fields the query
-    doesn't mention are wildcards. Other flags (TrialTypes): (v & q) != 0.
-    """
-    query = as_label(query)
-    if not isinstance(query, IntFlag):
-        raise TypeError(f"expected a flag member, got {type(query).__name__}")
-    q = int(query)
-    if q == 0:
-        raise ValueError("an empty query matches nothing")
-    v = np.asarray(values, dtype=np.int64)
-    fields = query.fields() if hasattr(query, "fields") else (q,)
-    hit = np.ones(v.shape, dtype=bool)
-    for f in fields:
-        qf = q & int(f)
-        if qf:
-            hit &= (v & qf) != 0
-    return hit
-
-# TODO dec 7 2026 now we have events, we need a label that is unique for each
-# trial, defined by stim type, position, orientation, screen status
 class Events(IntFlag):
     """
     Defines events that could happen during vr sessions.
@@ -613,3 +635,92 @@ class GratingWaveStyle(IntEnum):
     @classmethod
     def from_value(cls, value: int) -> str:
         return cls(value).name.lower()
+
+
+"""
+>>> to combine visual stim properties into one label >>>
+"""
+# Which trial-table column feeds which property, per stim type
+_GRATING_COLS = {"angle": "angle", "row": "row", "col": "col", "sf": "spatial_freq"}
+RAW = {
+    StimulusType.DARK: {},
+    StimulusType.RETINOTOPY: _GRATING_COLS,
+    StimulusType.GRATINGS: _GRATING_COLS,
+    StimulusType.MOVIE: {"movie_type": "movie_type"},
+}
+
+Stim = combine("Stim", [
+    # field        class        reserved bits (append new fields at the end only)
+    ("stim_type",  StimulusType,      8),
+    ("direction",  Direction,        24),
+    ("stim_pos",   StimulusPosition, 16),
+    ("sf",         SpatialFrequency,  4),
+    ("movie_type", Movie,             8),
+], module=__name__)
+
+# Python >= 3.11 gives every new Flag class the stock Flag.__or__, which ORs a
+# PropertyFlag in unshifted. Install ours here, after Stim exists.
+Stim.__or__ = Stim.__ror__ = _combined_or
+
+# Source of truth for validation: built with from_parts, never with |
+DESIGN = {
+    StimulusType.DARK: Stim.from_parts(
+        StimulusType.DARK, StimulusPosition.FULL_SCREEN,
+    ),
+    StimulusType.RETINOTOPY: Stim.from_parts(
+        StimulusType.RETINOTOPY, Direction.step45, StimulusPosition.grid,
+        SpatialFrequency.SF_004,
+    ),
+    StimulusType.GRATINGS: Stim.from_parts(
+        StimulusType.GRATINGS, Direction.step30, StimulusPosition.FULL_SCREEN,
+        Stim.sf,
+    ),
+    StimulusType.MOVIE: Stim.from_parts(
+        StimulusType.MOVIE, StimulusPosition.FULL_SCREEN, Stim.movie_type,
+    ),
+}
+
+CONDITIONS = {p: Stim.expand(mask) for p, mask in DESIGN.items()}
+VALID = np.array(
+    [int(c) for conds in CONDITIONS.values() for c in conds],
+    dtype=np.int64,
+)
+
+def _self_check():
+    """Import-time guards. Update the numbers here whenever DESIGN changes."""
+    # 1. Operators: P|P must give a Stim, and Stim|P must shift into the right field
+    got = StimulusType.GRATINGS | Direction.D0 | StimulusPosition.FULL_SCREEN
+    want = Stim.from_parts(
+        StimulusType.GRATINGS, Direction.D0, StimulusPosition.FULL_SCREEN
+    )
+    if type(got) is not Stim or int(got) != int(want):
+        raise RuntimeError(f"Stim | PropertyFlag is broken: got {got!r}")
+
+    # 2. Design expands to the expected number of unique conditions
+    counts = {p.name: len(c) for p, c in CONDITIONS.items()}
+    if counts != {"DARK": 1, "RETINOTOPY": 96, "GRATINGS": 24, "MOVIE": 2}:
+        raise RuntimeError(f"unexpected condition counts {counts}")
+
+    # 3. Queries select what users expect: OR within a field, AND across fields
+    for query, expected in [
+        # one retinotopy condition
+        (StimulusPosition.ROW_1_COL_2 | Direction.D90, 1),
+        # 30/210 deg x 2 SF
+        (StimulusType.GRATINGS | Direction.ori_30, 4),
+        (Direction.ori_90, 28), # 24 retinotopy + 4 gratings
+        (StimulusPosition.FULL_SCREEN, 27), # dark + gratings + movies
+        # 12 retinotopy + 1 grating
+        (Direction.D90 | SpatialFrequency.SF_004, 13),
+    ]:
+        found = conditions(query)
+        if len(found) != expected:
+            raise RuntimeError(
+                f"{query.describe()} selects {len(found)} conditions, "
+                f"expected {expected}: {[c.describe() for c in found]}"
+            )
+    return None
+
+_self_check()
+"""
+<<< to combine visual stim properties into one label <<<
+"""
