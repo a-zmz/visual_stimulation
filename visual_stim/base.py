@@ -183,7 +183,7 @@ def label_trial(stim_type, angle=None, row=0, col=0, status=None, sf=None,
 
 def stim_labels(trials, stim_type):
     """
-    Trial table (one row per trial) -> Stim ints, validated against DESIGN.
+    Trial table (one row per trial) -> Stim ints, validated against EXP_DESIGN.
     """
     cols = {k: c for k, c in RAW[stim_type].items() if c in trials}
     labels = np.array(
@@ -206,15 +206,15 @@ def validate_labels(labels):
     for b in bad[:5]:
         lab = Stim(int(b))
         st = lab.get(StimulusType)
-        design = DESIGN.get(st)
+        design = EXP_DESIGN.get(st)
         if design is None:
             lines.append(
-                f"{lab.describe()}: no DESIGN entry for stim type {st!r}"
+                f"{lab.describe()}: no EXP_DESIGN entry for stim type {st!r}"
             )
         else:
             extra = Stim(int(lab) & ~int(design)).describe()
             lines.append(
-                f"{lab.describe()}: not in DESIGN[{st.name}]"
+                f"{lab.describe()}: not in EXP_DESIGN[{st.name}]"
                 + (f" (missing {extra})"
                 if extra else " (check one bit per field)")
             )
@@ -649,21 +649,23 @@ RAW = {
     StimulusType.MOVIE: {"movie_type": "movie_type"},
 }
 
-Stim = combine("Stim", [
-    # field        class        reserved bits (append new fields at the end only)
-    ("stim_type",  StimulusType,      8),
-    ("direction",  Direction,        24),
-    ("stim_pos",   StimulusPosition, 16),
-    ("sf",         SpatialFrequency,  4),
-    ("movie_type", Movie,             8),
-], module=__name__)
+Stim = combine(
+   "Stim",
+   [# field        class        reserved bits  used bits
+    ("stim_type",    StimulusType,      6),       #4
+    ("angle",        Direction,        20),       #16
+    ("stim_pos",     StimulusPosition, 16),       #13
+    ("spatial_freq", SpatialFrequency,  4),       #2
+    ("movie_type",   Movie,             4),],     #2
+    module=__name__,
+)
 
 # Python >= 3.11 gives every new Flag class the stock Flag.__or__, which ORs a
 # PropertyFlag in unshifted. Install ours here, after Stim exists.
 Stim.__or__ = Stim.__ror__ = _combined_or
 
 # Source of truth for validation: built with from_parts, never with |
-DESIGN = {
+EXP_DESIGN = {
     StimulusType.DARK: Stim.from_parts(
         StimulusType.DARK, StimulusPosition.FULL_SCREEN,
     ),
@@ -673,21 +675,21 @@ DESIGN = {
     ),
     StimulusType.GRATINGS: Stim.from_parts(
         StimulusType.GRATINGS, Direction.step30, StimulusPosition.FULL_SCREEN,
-        Stim.sf,
+        Stim.spatial_freq,
     ),
     StimulusType.MOVIE: Stim.from_parts(
         StimulusType.MOVIE, StimulusPosition.FULL_SCREEN, Stim.movie_type,
     ),
 }
 
-CONDITIONS = {p: Stim.expand(mask) for p, mask in DESIGN.items()}
+CONDITIONS = {p: Stim.expand(mask) for p, mask in EXP_DESIGN.items()}
 VALID = np.array(
     [int(c) for conds in CONDITIONS.values() for c in conds],
     dtype=np.int64,
 )
 
 def _self_check():
-    """Import-time guards. Update the numbers here whenever DESIGN changes."""
+    """Import-time guards. Update the numbers here whenever EXP_DESIGN changes."""
     # 1. Operators: P|P must give a Stim, and Stim|P must shift into the right field
     got = StimulusType.GRATINGS | Direction.D0 | StimulusPosition.FULL_SCREEN
     want = Stim.from_parts(
