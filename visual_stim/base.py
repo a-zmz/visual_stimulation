@@ -726,3 +726,24 @@ _self_check()
 """
 <<< to combine visual stim properties into one label <<<
 """
+
+# NOTE
+"""
+# we could check the fields of Stim, i.e., see which parameters we used to
+# encode the trial label:
+Stim.fields()
+
+# to encode label, we can do from text label:
+t_label = 'RETINOTOPY|D45|ROW_1_COL_1|SF_004'
+Stim.parse(t_label)
+
+# to see the label in text, we can do:
+Stim(int(v_label)).describe()
+
+# to decode label and get each param value, we can do:
+cond = Stim(int(label))
+cond.get(Direction).deg   # 90
+cond.get(Position)        # Position.R0C1
+cond.get(SpatialFreq).cpd # 0.04
+cond.get(Movie)           # Movie(0) -> not a movie trial
+"""
