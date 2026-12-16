@@ -297,8 +297,8 @@ class Session(BaseMeta):
         # check number of sync pulses in between, compare it to meta
         i = 0
         for t, idx in enumerate(trial_onset_off_idx):
-            if bad_trials and (t in bad_trials):
-                logging.warning(f"\n> Skip bad trial {t}")
+            if ("bad_trials" in locals()) and (t in bad_trials):
+                logging.warning(f"\n> Skipping bad sync start {t}")
                 continue
 
             # get trial stim type and its data
