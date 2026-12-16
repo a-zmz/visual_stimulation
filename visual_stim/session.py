@@ -447,13 +447,19 @@ class Session(BaseMeta):
 
         idx = np.zeros(data.shape[0]).astype(int)
         # at sync pulse, use sync pulse as index 
-        idx[sync_idx] = zeroed.iloc[sync_idx] * SAMPLE_RATE + syncs[0]
+        idx[sync_idx] = np.round(
+            zeroed.iloc[sync_idx] * SAMPLE_RATE + syncs[0]
+        )
         
         # without sync pulse, use timestamp as index
-        idx[no_sync_idx] = (
-            (zeroed.loc[no_sync_idx] * SAMPLE_RATE + syncs[0])
-            .values.astype(int)
+        idx[no_sync_idx] = np.round(
+            (zeroed.loc[no_sync_idx] * SAMPLE_RATE + syncs[0]).values
         )
+        # make sure all indices are unique
+        if not np.unique(idx).shape == idx.shape:
+            assert 0
+            np.where(np.isin(idx[no_sync_idx], idx[sync_idx]))
+        # TODO dec 16 2026 continue here
         data.index = idx
 
         # log latency in second
