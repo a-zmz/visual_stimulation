@@ -279,6 +279,8 @@ class Session(BaseMeta):
         if (self.mouse_id == "FRCN00") and (self.date == "20260916"):
             # trials with incorrect number of syncs and data not saved
             bad_trials = [6, 7]
+        else:
+            bad_trials = None
 
         trial_onset_off_idx = sync_idx[trial_starts]
         trial_onset_idx = sync_idx[trial_starts-1]
@@ -287,7 +289,7 @@ class Session(BaseMeta):
         # check number of sync pulses in between, compare it to meta
         i = 0
         for t, idx in enumerate(trial_onset_off_idx):
-            if t in bad_trials:
+            if bad_trials and (t in bad_trials):
                 logging.warning(f"\n> Skip bad trial {t}")
                 continue
 
