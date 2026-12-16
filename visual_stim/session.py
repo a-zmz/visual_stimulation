@@ -279,8 +279,16 @@ class Session(BaseMeta):
         if (self.mouse_id == "FRCN00") and (self.date == "20260916"):
             # trials with incorrect number of syncs and data not saved
             bad_trials = [6, 7]
-        else:
-            bad_trials = None
+        elif (self.mouse_id == "FRCN05") and (self.date == "20260923"):
+            # trials with incorrect number of syncs and data not saved
+            weird_starts = np.where(
+                ((np.diff(sync_idx) > 1*SAMPLE_RATE)
+                & (np.diff(sync_idx) < 1.45*SAMPLE_RATE))
+                )[0][:-1] + 1
+            temp = np.append(trial_starts, weird_starts)
+            temp.sort()
+            trial_starts = temp
+            bad_trials = np.where(np.isin(trial_starts, weird_starts))[0]
 
         trial_onset_off_idx = sync_idx[trial_starts]
         trial_onset_idx = sync_idx[trial_starts-1]
