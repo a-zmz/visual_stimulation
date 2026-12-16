@@ -465,9 +465,16 @@ class Session(BaseMeta):
         )
         # make sure all indices are unique
         if not np.unique(idx).shape == idx.shape:
+            in_no_sync = np.where(np.isin(idx[no_sync_idx], idx[sync_idx]))[0]
+            in_sync = np.where(np.isin(idx[sync_idx], idx[no_sync_idx]))[0]
+            # we also need to check if the sync ref is before or after the
+            # repeated idx, before then +1, after then -1
+            if no_sync_idx[in_no_sync] < sync_idx[in_sync]:
+                idx[no_sync_idx[in_no_sync]] = idx[no_sync_idx[in_no_sync]] - 1
+            elif no_sync_idx[in_no_sync] > sync_idx[in_sync]:
+                idx[no_sync_idx[in_no_sync]] = idx[no_sync_idx[in_no_sync]] + 1
             assert 0
-            np.where(np.isin(idx[no_sync_idx], idx[sync_idx]))
-        # TODO dec 16 2026 continue here
+
         data.index = idx
 
         # log latency in second
