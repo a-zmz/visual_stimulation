@@ -473,7 +473,6 @@ class Session(BaseMeta):
                 idx[no_sync_idx[in_no_sync]] = idx[no_sync_idx[in_no_sync]] - 1
             elif no_sync_idx[in_no_sync] > sync_idx[in_sync]:
                 idx[no_sync_idx[in_no_sync]] = idx[no_sync_idx[in_no_sync]] + 1
-            assert 0
 
         data.index = idx
 
