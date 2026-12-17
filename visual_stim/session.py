@@ -398,12 +398,25 @@ class Session(BaseMeta):
         if post_dark_off > rec_duration:
             post_dark_off = rec_duration
 
-        dark_idx = [pre_dark_on, pre_dark_off, post_dark_on, post_dark_off]
-        darks = pd.DataFrame(
-            np.full((4, output["retinotopy"][0].shape[1]), np.nan),
-            index=dark_idx,
-            columns=output["retinotopy"][0].columns,
-        )
+        dark_idx = [[pre_dark_on, pre_dark_off], [post_dark_on, post_dark_off]]
+
+        darks_ls = []
+        for ls in dark_idx:
+            # extend the index
+            length = np.diff(ls)[0] + 1
+            # create df
+            darks_ls.append(
+                pd.DataFrame(
+                    np.full(
+                        (length, output["retinotopy"][0].shape[1]),
+                        np.nan,
+                    ),
+                    index=np.arange(ls[0], ls[1]+1),
+                    columns=output["retinotopy"][0].columns,
+                )
+            )
+
+        darks = pd.concat(darks_ls)
         darks["status"] = "black"
 
         synced["dark"] = darks
