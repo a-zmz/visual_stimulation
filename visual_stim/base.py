@@ -745,7 +745,7 @@ Stim(int(v_label)).describe()
 # to decode label and get each param value, we can do:
 cond = Stim(int(label))
 cond.get(Direction).deg   # 90
-cond.get(Position)        # Position.R0C1
+cond.get(StimulusPosition)        # Position.R0C1
 cond.get(SpatialFreq).cpd # 0.04
 cond.get(Movie)           # Movie(0) -> not a movie trial
 """
