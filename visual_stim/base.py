@@ -187,8 +187,10 @@ def stim_labels(trials, stim_type):
     """
     cols = {k: c for k, c in RAW[stim_type].items() if c in trials}
     labels = np.array(
-        [int(label_trial(stim_type, **{k: rec[c] for k, c in cols.items()}))
-         for rec in trials[list(cols.values())].to_dict("records")],
+        [int(label_trial(
+            stim_type,
+            **{k: trials.loc[idx,c] for k, c in cols.items()}
+        )) for idx in trials.index],
         dtype=np.int64,
     )
     # raises with condition names if anything is off
