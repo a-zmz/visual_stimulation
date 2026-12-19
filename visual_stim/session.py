@@ -208,10 +208,12 @@ class Session(BaseMeta):
                 session_date=self.date,
                 data_path=trial_path,
             )
-            trial_data, trial_meta = trial.extract_data(t)
+            # reserve trial id for pre stim dark
+            # NOTE pre dark trial id being 0
+            trial_data, trial_meta = trial.extract_data(t+1)
 
             data[trial.stim_type].append(trial_data)
-            meta[t] = trial_meta
+            meta[t+1] = trial_meta
 
         # concat data and remove empty
         data = {
@@ -295,7 +297,7 @@ class Session(BaseMeta):
 
         output = {key: [] for key in data}
         # check number of sync pulses in between, compare it to meta
-        i = 0
+        i = 1
         for t, idx in enumerate(trial_onset_off_idx):
             if ("bad_trials" in locals()) and (t in bad_trials):
                 logging.warning(f"\n> Skipping bad sync start {t}")
@@ -401,20 +403,21 @@ class Session(BaseMeta):
         dark_idx = [[pre_dark_on, pre_dark_off], [post_dark_on, post_dark_off]]
 
         darks_ls = []
-        for ls in dark_idx:
+        dark_trial_id = [0, i]
+        for l, ls in enumerate(dark_idx):
             # extend the index
             length = np.diff(ls)[0] + 1
-            # create df
-            darks_ls.append(
-                pd.DataFrame(
-                    np.full(
-                        (length, output["retinotopy"][0].shape[1]),
-                        np.nan,
-                    ),
-                    index=np.arange(ls[0], ls[1]+1),
-                    columns=output["retinotopy"][0].columns,
-                )
+            dark = pd.DataFrame(
+                np.full(
+                    (length, output["retinotopy"][0].shape[1]),
+                    np.nan,
+                ),
+                index=np.arange(ls[0], ls[1]+1),
+                columns=output["retinotopy"][0].columns,
             )
+            dark.trial_id = dark_trial_id[l]
+            # create df
+            darks_ls.append(dark)
 
         darks = pd.concat(darks_ls)
         darks["status"] = "black"
