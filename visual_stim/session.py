@@ -421,11 +421,11 @@ class Session(BaseMeta):
 
         synced["dark"] = darks
 
-         # concat data and sort by time
-         df = pd.concat(
-             synced,
-             names=["stim_type", "timestamp"],
-         ).reset_index("stim_type").sort_index()
+        # concat data and sort by time
+        df = pd.concat(
+            synced,
+            names=["stim_type", "timestamp"],
+        ).reset_index("stim_type").sort_index()
 
         return df
 
