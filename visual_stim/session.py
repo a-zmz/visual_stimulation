@@ -421,7 +421,13 @@ class Session(BaseMeta):
 
         synced["dark"] = darks
 
-        return synced
+         # concat data and sort by time
+         df = pd.concat(
+             synced,
+             names=["stim_type", "timestamp"],
+         ).reset_index("stim_type").sort_index()
+
+        return df
 
 
     def _sync_gratings(self, SAMPLE_RATE, data, syncs):
