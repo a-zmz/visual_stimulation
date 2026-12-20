@@ -181,7 +181,7 @@ def label_trial(stim_type, angle=None, row=0, col=0, status=None, sf=None,
     return Stim.from_parts(*parts)
 
 
-def stim_labels(trials, stim_type):
+def get_stim_labels(trials, stim_type):
     """
     Trial table (one row per trial) -> Stim ints, validated against EXP_DESIGN.
     """
