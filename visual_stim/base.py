@@ -685,9 +685,14 @@ EXP_DESIGN = {
 }
 
 CONDITIONS = {p: Stim.expand(mask) for p, mask in EXP_DESIGN.items()}
-VALID = np.array(
-    [int(c) for conds in CONDITIONS.values() for c in conds],
-    dtype=np.int64,
+ALL_LABELS = [c for conds in CONDITIONS.values() for c in conds]
+VALID = np.array([int(c) for c in ALL_LABELS], dtype=np.int64)
+
+# for retinotopy, regardless of the stim direction
+RETINO_POS_ONLY = Stim.expand(
+    Stim.from_parts(
+        StimulusType.RETINOTOPY, StimulusPosition.grid, SpatialFrequency.SF_004,
+    )
 )
 
 def _self_check():
