@@ -249,6 +249,17 @@ def match(values, query):
 
     return hit
 
+def members(flag):
+    """Single-bit members of a property flag, in bit order.
+
+    members(Direction.step45) -> [D0, D45, D90, D135, D180, D225, D270, D315]
+    """
+    singles = {}
+    for m in type(flag).__members__.values():
+        if m.value and not m.value & (m.value - 1):
+            singles.setdefault(m.value, m)     # first-defined name wins over aliases
+    return [singles[b] for b in _bits(flag)]
+
 
 class _FlagMeta(type(IntFlag)):
     """Python >= 3.11 re-installs Flag.__or__ on every new Flag class, discarding
